@@ -7,11 +7,17 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 
+// 🧬 Inheritance: RunnerGame สืบทอด (extends) JFrame
+//ตัวหน้าต่างหลักของเกม
 public class RunnerGame extends JFrame {
+
+    // 🧱 Constructor
     public RunnerGame() {
-        setTitle("Power Pawplona - v10 (Sound + Menu + Endless)");
+        setTitle("Power Pawplona");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setResizable(false);
+
+        // 🧩 Composition: RunnerGame มี GamePanel
         GamePanel gp = new GamePanel();
         add(gp);
         pack();
@@ -21,11 +27,15 @@ public class RunnerGame extends JFrame {
     }
 
     public static void main(String[] args) {
+        // ใช้ Runnable → Polymorphism ผ่าน interface Runnable
         SwingUtilities.invokeLater(RunnerGame::new);
     }
 }
 
+// 🧬 Inheritance: GamePanel สืบทอด JPanel
+//ตัวเกมหลัก
 class GamePanel extends JPanel implements Runnable, KeyListener {
+    //ตัวแปรหลัก
     static final int W = 900, H = 480;
     Thread gameThread;
     volatile boolean running = false;
@@ -59,18 +69,34 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
 
     BufferedImage imgDog, imgBull, imgBone, imgBox, imgBG;
 
-    // 🔊 ระบบเสียง
     Sound bgm = new Sound();
     Sound sfx = new Sound();
 
+    // 🧱 Constructor
+    // ตัวสร้าง GamePanel
     public GamePanel() {
         setPreferredSize(new Dimension(W,H));
         setFocusable(true);
         addKeyListener(this);
         player = new Rectangle(120, H - 40 - 64, 64, 64);
         loadImages();
+
+        // 🟢 เพิ่ม MouseListener สำหรับปุ่ม Exit ตอน Game Over
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (state == GameState.GAMEOVER) {
+                    int mx = e.getX(), my = e.getY();
+                    // ตรวจสอบตำแหน่งคลิกอยู่ในปุ่ม Exit หรือไม่
+                    if (mx >= W/2 - 60 && mx <= W/2 + 60 && my >= H/2 + 100 && my <= H/2 + 140) {
+                        System.exit(0); // 🔴 ออกจากเกม
+                    }
+                }
+            }
+        });
     }
 
+    // โหลดภาพ
     void loadImages() {
         try {
             imgDog = ImageIO.read(new File("dog.png"));
@@ -93,12 +119,14 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
         return resized;
     }
 
+    // เริ่มเธรดเกม
     public void startThread() {
         running = true;
         gameThread = new Thread(this);
         gameThread.start();
     }
 
+    // เริ่มเกม
     void startGame() {
         boxes.clear(); bones.clear(); bulls.clear();
         player.setLocation(120, H - 40 - player.height);
@@ -115,6 +143,7 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
         sfx.playSound("start.wav", false);
     }
 
+    // เกมจบ
     void gameOver() {
         state = GameState.GAMEOVER;
         bgm.stop();
@@ -122,7 +151,10 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
         if (score > highScore) highScore = score;
     }
 
+
+    
     @Override
+    // ลูปเกมหลัก
     public void run() {
         long prev = System.currentTimeMillis();
         while(running){
@@ -135,22 +167,28 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
         }
     }
 
+    // อัปเดตสถานะเกม
     void update(int dt) {
         if(slowedTimer > 0) slowedTimer -= dt;
         int currentSpeed = slowedTimer > 0 ? 2 : playerSpeed;
 
+        // เคลื่อนที่ซ้ายขวา
         if(left) player.x -= currentSpeed;
         if(right) player.x += currentSpeed;
         player.x = Math.max(0, Math.min(W - player.width, player.x));
 
+        // กระโดด
         if(up && onGround){
             vy = -15;
             onGround = false;
             sfx.playSound("jump.wav", false);
         }
 
+        // แรงโน้มถ่วง
         vy += 0.7;
         player.y += (int)vy;
+
+        // ตรวจสอบพื้น
         int groundY = H - 40;
         if(player.y + player.height >= groundY){
             player.y = groundY - player.height;
@@ -176,7 +214,7 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
             bulls.add(new Sprite(W+60, groundY-55, 72,48, - (gameSpeed + 2 + rnd.nextDouble()*1.5), imgBull));
         }
 
-        // Scroll background
+        // Background
         bgX -= (int)gameSpeed;
         if (bgX <= -W) bgX = 0;
 
@@ -228,7 +266,7 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
         // Power mode
         if(space && power>=100 && !powerActive){
             powerActive = true;
-            powerTimer = 1800;
+            powerTimer = 2000;
             power = 0;
             sfx.playSound("power.wav", false);
         }
@@ -237,9 +275,8 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
             if(powerTimer<=0){ powerActive=false; powerTimer=0; }
         }
 
-        // เพิ่มความเร็วเล็กน้อยตามระยะทาง
         distance += 0.25 * dt;
-        if(distance % 1000 < 5) gameSpeed += 0.02;
+        if(distance % 1000 < 5) gameSpeed += 0.2;
         score += (int)(dt * 0.05);
     }
 
@@ -249,13 +286,11 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
         Graphics2D g = (Graphics2D)g0;
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        // พื้นหลัง scroll
         if (imgBG != null) {
             g.drawImage(imgBG, bgX, 0, null);
             g.drawImage(imgBG, bgX + W, 0, null);
         }
 
-        // วาดฉากเกม (เฉพาะระหว่างเล่น)
         if (state == GameState.PLAYING || state == GameState.PAUSED || state == GameState.GAMEOVER) {
             for(Sprite b: bones) g.drawImage(imgBone,(int)b.x,(int)b.y,b.w,b.h,null);
             for(Sprite o: boxes) g.drawImage(imgBox,(int)o.x,(int)o.y,o.w,o.h,null);
@@ -267,13 +302,11 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
             g.drawImage(imgDog,player.x,player.y,player.width,player.height,null);
         }
 
-        // UI
         g.setColor(Color.BLACK);
         g.drawString("Score: "+score,15,20);
         g.drawString("High Score: "+highScore,15,40);
         g.drawString("Power: "+power+(powerActive?" (ACTIVE)":"")+"%",15,60);
 
-        // หน้าจอแต่ละสถานะ
         g.setFont(new Font("Arial", Font.BOLD, 36));
         if(state == GameState.MENU){
             g.setColor(new Color(0,0,0,180));
@@ -297,6 +330,12 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
             g.setFont(new Font("Arial", Font.PLAIN, 20));
             g.drawString("Press ENTER to Restart", W/2 - 100, H/2 + 20);
             g.drawString("High Score: "+highScore,W/2 - 90, H/2 + 60);
+
+            // 🟢 วาดปุ่ม Exit
+            g.setColor(new Color(50,50,50,200));
+            g.fillRoundRect(W/2 - 60, H/2 + 100, 120, 40, 15, 15);
+            g.setColor(Color.WHITE);
+            g.drawString("Exit", W/2 - 20, H/2 + 128);
         }
     }
 
@@ -307,12 +346,10 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
             case KeyEvent.VK_RIGHT -> right=true;
             case KeyEvent.VK_UP -> up=true;
             case KeyEvent.VK_SPACE -> space=true;
-
             case KeyEvent.VK_ENTER -> {
                 if(state == GameState.MENU || state == GameState.GAMEOVER)
                     startGame();
             }
-
             case KeyEvent.VK_P -> {
                 if(state == GameState.PLAYING){
                     state = GameState.PAUSED;
@@ -336,6 +373,7 @@ class GamePanel extends JPanel implements Runnable, KeyListener {
     }
 }
 
+// 🧩 Sprite Class
 class Sprite {
     double x,y,vx;
     int w,h;
